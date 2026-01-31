@@ -1,0 +1,11 @@
+services:
+  gateway:
+    image: caddy:2.8
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - kernel-api
+      - mcp-proxy
+      - dashboard

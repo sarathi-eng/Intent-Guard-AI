@@ -1,0 +1,44 @@
+global:
+  imageRegistry: ghcr.io
+  imageRepo: your-org/intentguard-ai
+  imageTag: dev
+
+services:
+  kernel-api:
+    env:
+      PUBLIC_BASE_URL: http://localhost:8000
+      JAEGER_PUBLIC_URL: http://localhost:16686
+      AUTH_ENABLED: "true"
+      # Dev-only example issuers (replace for your cluster)
+      OIDC_JWKS_URL: http://keycloak:8080/realms/ibagk/protocol/openid-connect/certs
+      OIDC_ACCEPTED_ISSUERS: http://keycloak:8080/realms/ibagk
+      OIDC_ALLOWED_AZP: ibagk-dashboard,ibagk-internal
+
+  mcp-proxy:
+    envFromSecrets:
+      - intentguard-oidc-internal
+    env:
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-internal
+
+  tools-api:
+    envFromSecrets:
+      - intentguard-oidc-internal
+    env:
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-internal
+
+  graph-service:
+    envFromSecrets:
+      - intentguard-oidc-internal
+    env:
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-internal
+
+  dashboard:
+    envFromSecrets:
+      - intentguard-oidc-dashboard
+    env:
+      KERNEL_PUBLIC_URL: http://localhost:8000
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-dashboard

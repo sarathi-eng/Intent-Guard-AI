@@ -1,0 +1,90 @@
+services:
+  kernel-api:
+    image: ${REGISTRY}/${REPO}-kernel-api:${IMAGE_TAG}
+    ports: ["8000:8000"]
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - GRAPH_URL=http://graph-service:8002
+      - MCP_PROXY_URL=http://mcp-proxy:3000/rpc
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL}
+      - JAEGER_PUBLIC_URL=${JAEGER_PUBLIC_URL}
+      - AUTH_ENABLED=${AUTH_ENABLED}
+      - OIDC_JWKS_URL=${OIDC_JWKS_URL}
+      - OIDC_ACCEPTED_ISSUERS=${OIDC_ACCEPTED_ISSUERS}
+      - OIDC_ALLOWED_AZP=${OIDC_ALLOWED_AZP}
+      - MAX_BODY_BYTES=262144
+      - RATE_LIMIT_ENABLED=true
+      - RATE_LIMIT_RPM=120
+      - RATE_LIMIT_BURST=30
+      - RATE_LIMIT_EVENTS_RPM=600
+      - RATE_LIMIT_EVENTS_BURST=120
+
+  mcp-proxy:
+    image: ${REGISTRY}/${REPO}-mcp-proxy:${IMAGE_TAG}
+    ports: ["3000:3000"]
+    volumes:
+      - ../../policies:/policies:ro
+    environment:
+      - OPA_URL=http://opa:8181
+      - TOOLS_API_URL=http://tools-api:8001
+      - KERNEL_EVENT_INGEST_URL=http://kernel-api:8000/events
+      - OIDC_TOKEN_URL=${OIDC_TOKEN_URL}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID_INTERNAL}
+      - OIDC_CLIENT_SECRET_FILE=${OIDC_CLIENT_SECRET_INTERNAL_FILE}
+      - POLICY_FILE=/policies/ibagk.rego
+      - POLICY_MANIFEST_FILE=/policies/manifest.json
+    secrets:
+      - oidc_internal_client_secret
+
+  tools-api:
+    image: ${REGISTRY}/${REPO}-tools-api:${IMAGE_TAG}
+    ports: ["8001:8001"]
+    environment:
+      - KERNEL_EVENT_INGEST_URL=http://kernel-api:8000/events
+      - OIDC_TOKEN_URL=${OIDC_TOKEN_URL}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID_INTERNAL}
+      - OIDC_CLIENT_SECRET_FILE=${OIDC_CLIENT_SECRET_INTERNAL_FILE}
+    secrets:
+      - oidc_internal_client_secret
+
+  graph-service:
+    image: ${REGISTRY}/${REPO}-graph-service:${IMAGE_TAG}
+    ports: ["8002:8002"]
+    volumes:
+      - ../../data:/app/data:ro
+    environment:
+      - KERNEL_EVENT_INGEST_URL=http://kernel-api:8000/events
+      - OIDC_TOKEN_URL=${OIDC_TOKEN_URL}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID_INTERNAL}
+      - OIDC_CLIENT_SECRET_FILE=${OIDC_CLIENT_SECRET_INTERNAL_FILE}
+    secrets:
+      - oidc_internal_client_secret
+
+  dashboard:
+    image: ${REGISTRY}/${REPO}-dashboard:${IMAGE_TAG}
+    ports: ["8501:8501"]
+    environment:
+      - KERNEL_API_URL=http://kernel-api:8000
+      - KERNEL_PUBLIC_URL=${PUBLIC_BASE_URL}
+      - OIDC_TOKEN_URL=${OIDC_TOKEN_URL}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID_DASHBOARD}
+      - OIDC_CLIENT_SECRET_FILE=${OIDC_CLIENT_SECRET_DASHBOARD_FILE}
+    secrets:
+      - oidc_dashboard_client_secret
+
+  opa:
+    image: openpolicyagent/opa:0.63.0
+    command: ["run", "--server", "--log-format=json", "/policies"]
+    ports: ["8181:8181"]
+    volumes:
+      - ../../policies:/policies:ro
+
+networks:
+  default:
+    name: ibagk_release
+
+secrets:
+  oidc_internal_client_secret:
+    file: ../../secrets/oidc_internal_client_secret
+  oidc_dashboard_client_secret:
+    file: ../../secrets/oidc_dashboard_client_secret

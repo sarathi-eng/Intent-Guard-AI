@@ -1,0 +1,78 @@
+services:
+  # This override is meant to be used together with docker-compose.tls.yml.
+  # It removes host port mappings so you can use `--scale` without port collisions,
+  # and relies on the Caddy gateway for external access.
+
+  kernel-api:
+    ports: []
+    environment:
+      UVICORN_WORKERS: ${KERNEL_API_WORKERS:-2}
+      OUTBOUND_TIMEOUT_S: ${OUTBOUND_TIMEOUT_S:-5.0}
+      OUTBOUND_RETRIES: ${OUTBOUND_RETRIES:-2}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready').read()"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 512M
+
+  mcp-proxy:
+    ports: []
+    environment:
+      WEB_CONCURRENCY: ${MCP_PROXY_WORKERS:-2}
+      DOWNSTREAM_TIMEOUT_MS: ${DOWNSTREAM_TIMEOUT_MS:-2500}
+      DOWNSTREAM_RETRIES: ${DOWNSTREAM_RETRIES:-2}
+      DOWNSTREAM_BACKOFF_INITIAL_MS: ${DOWNSTREAM_BACKOFF_INITIAL_MS:-150}
+      DOWNSTREAM_BACKOFF_MAX_MS: ${DOWNSTREAM_BACKOFF_MAX_MS:-1500}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 512M
+
+  graph-service:
+    ports: []
+    environment:
+      UVICORN_WORKERS: ${GRAPH_SERVICE_WORKERS:-2}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/ready').read()"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 256M
+
+  tools-api:
+    ports: []
+    environment:
+      UVICORN_WORKERS: ${TOOLS_API_WORKERS:-2}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/ready').read()"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 256M
+
+  dashboard:
+    ports: []
+    restart: unless-stopped

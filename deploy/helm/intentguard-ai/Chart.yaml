@@ -1,0 +1,6 @@
+apiVersion: v2
+name: intentguard-ai
+description: IntentGuard AI (IBAG-K) core services (kernel-api, mcp-proxy, tools-api, graph-service, dashboard)
+type: application
+version: 0.1.0
+appVersion: 0.1.0

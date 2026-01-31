@@ -1,0 +1,41 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["prometheus:9090"]
+
+  - job_name: kernel-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["kernel-api:8000"]
+
+  - job_name: graph-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["graph-service:8002"]
+
+  - job_name: tools-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["tools-api:8001"]
+
+  - job_name: mcp-proxy
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["mcp-proxy:3000"]
+
+  - job_name: opa
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["opa:8181"]

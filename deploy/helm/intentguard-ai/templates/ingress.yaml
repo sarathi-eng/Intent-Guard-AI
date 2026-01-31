@@ -1,0 +1,101 @@
+{{- if and .Values.ingress.enabled (ne (.Values.ingress.provider | default "nginx") "alb") }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "intentguard-ai.fullname" . }}
+  labels:
+{{ include "intentguard-ai.labels" . | indent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+{{ toYaml . | indent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className | quote }}
+  {{- end }}
+  {{- if and .Values.ingress.tls .Values.ingress.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.host | quote }}
+      secretName: {{ .Values.ingress.tls.secretName | quote }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          # JSON-RPC proxy
+          - path: /rpc
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-mcp-proxy
+                port:
+                  number: {{ .Values.services.mcp-proxy.port | default 3000 }}
+
+          # Kernel API (FastAPI)
+          - path: /health
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-kernel-api
+                port:
+                  number: {{ .Values.services.kernel-api.port | default 8000 }}
+          - path: /ready
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-kernel-api
+                port:
+                  number: {{ .Values.services.kernel-api.port | default 8000 }}
+          - path: /metrics
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-kernel-api
+                port:
+                  number: {{ .Values.services.kernel-api.port | default 8000 }}
+          - path: /events
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-kernel-api
+                port:
+                  number: {{ .Values.services.kernel-api.port | default 8000 }}
+          - path: /ws
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-kernel-api
+                port:
+                  number: {{ .Values.services.kernel-api.port | default 8000 }}
+          - path: /demo
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-kernel-api
+                port:
+                  number: {{ .Values.services.kernel-api.port | default 8000 }}
+          - path: /sessions
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-kernel-api
+                port:
+                  number: {{ .Values.services.kernel-api.port | default 8000 }}
+          - path: /reports
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-kernel-api
+                port:
+                  number: {{ .Values.services.kernel-api.port | default 8000 }}
+
+          # Default UI
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-dashboard
+                port:
+                  number: {{ .Values.services.dashboard.port | default 8501 }}
+{{- end }}

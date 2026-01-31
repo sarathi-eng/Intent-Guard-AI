@@ -1,0 +1,11 @@
+route:
+  receiver: default
+  group_by: ['alertname', 'job']
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: default
+    # Demo-only: logs alerts in Alertmanager UI.
+    # For production, wire Slack/email/PagerDuty.

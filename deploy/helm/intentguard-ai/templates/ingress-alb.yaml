@@ -1,0 +1,161 @@
+{{- if and .Values.ingress.enabled (eq (.Values.ingress.provider | default "nginx") "alb") }}
+{{- $root := . -}}
+{{- $host := .Values.ingress.host -}}
+{{- $canaryWeight := int ($root.Values.ingress.canary.weight | default 10) -}}
+{{- $stableWeight := sub 100 $canaryWeight -}}
+
+{{- define "intentguard-ai.albCommonAnnotations" -}}
+kubernetes.io/ingress.class: alb
+alb.ingress.kubernetes.io/scheme: {{ ($.Values.ingress.alb.scheme | default "internet-facing") | quote }}
+alb.ingress.kubernetes.io/target-type: {{ ($.Values.ingress.alb.targetType | default "ip") | quote }}
+alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+{{- if $.Values.ingress.alb.certificateArn }}
+alb.ingress.kubernetes.io/certificate-arn: {{ $.Values.ingress.alb.certificateArn | quote }}
+{{- end }}
+{{- if $.Values.ingress.alb.groupName }}
+alb.ingress.kubernetes.io/group.name: {{ $.Values.ingress.alb.groupName | quote }}
+{{- end }}
+{{- if $.Values.ingress.alb.securityGroups }}
+alb.ingress.kubernetes.io/security-groups: {{ join "," $.Values.ingress.alb.securityGroups | quote }}
+{{- end }}
+{{- if $.Values.ingress.alb.subnets }}
+alb.ingress.kubernetes.io/subnets: {{ join "," $.Values.ingress.alb.subnets | quote }}
+{{- end }}
+{{- end }}
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "intentguard-ai.fullname" . }}-rpc
+  labels:
+{{ include "intentguard-ai.labels" . | indent 4 }}
+  annotations:
+    {{- include "intentguard-ai.albCommonAnnotations" . | nindent 4 }}
+    alb.ingress.kubernetes.io/healthcheck-path: "/ready"
+    {{- if and .Values.ingress.canary .Values.ingress.canary.enabled .Values.services.mcp-proxy.canary .Values.services.mcp-proxy.canary.enabled }}
+    alb.ingress.kubernetes.io/actions.mcp-proxy-forward: >-
+      {"type":"forward","forwardConfig":{"targetGroups":[
+        {"serviceName":"{{ include "intentguard-ai.fullname" $root }}-mcp-proxy","servicePort":"{{ $root.Values.services.mcp-proxy.port | default 3000 }}","weight":{{ $stableWeight }}},
+        {"serviceName":"{{ include "intentguard-ai.fullname" $root }}-mcp-proxy-canary","servicePort":"{{ $root.Values.services.mcp-proxy.port | default 3000 }}","weight":{{ $canaryWeight }} }
+      ]}}
+    {{- end }}
+    {{- with .Values.ingress.annotations }}
+{{ toYaml . | indent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className | default "alb" | quote }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          {{- if and .Values.ingress.canary .Values.ingress.canary.enabled .Values.services.mcp-proxy.canary .Values.services.mcp-proxy.canary.enabled }}
+          - path: /rpc
+            pathType: Prefix
+            backend:
+              service:
+                name: mcp-proxy-forward
+                port:
+                  name: use-annotation
+          {{- else }}
+          - path: /rpc
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-mcp-proxy
+                port:
+                  number: {{ .Values.services.mcp-proxy.port | default 3000 }}
+          {{- end }}
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "intentguard-ai.fullname" . }}-kernel
+  labels:
+{{ include "intentguard-ai.labels" . | indent 4 }}
+  annotations:
+    {{- include "intentguard-ai.albCommonAnnotations" . | nindent 4 }}
+    alb.ingress.kubernetes.io/healthcheck-path: "/ready"
+    {{- if and .Values.ingress.canary .Values.ingress.canary.enabled .Values.services.kernel-api.canary .Values.services.kernel-api.canary.enabled }}
+    alb.ingress.kubernetes.io/actions.kernel-api-forward: >-
+      {"type":"forward","forwardConfig":{"targetGroups":[
+        {"serviceName":"{{ include "intentguard-ai.fullname" $root }}-kernel-api","servicePort":"{{ $root.Values.services.kernel-api.port | default 8000 }}","weight":{{ $stableWeight }}},
+        {"serviceName":"{{ include "intentguard-ai.fullname" $root }}-kernel-api-canary","servicePort":"{{ $root.Values.services.kernel-api.port | default 8000 }}","weight":{{ $canaryWeight }} }
+      ]}}
+    {{- end }}
+    {{- with .Values.ingress.annotations }}
+{{ toYaml . | indent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className | default "alb" | quote }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          {{- $kernelSvcName := printf "%s-kernel-api" (include "intentguard-ai.fullname" .) -}}
+          {{- if and .Values.ingress.canary .Values.ingress.canary.enabled .Values.services.kernel-api.canary .Values.services.kernel-api.canary.enabled }}
+          {{- $kernelBackendName := "kernel-api-forward" -}}
+          {{- else }}
+          {{- $kernelBackendName := $kernelSvcName -}}
+          {{- end }}
+
+          {{- range $p := list "/health" "/ready" "/metrics" "/events" "/ws" "/demo" "/sessions" "/reports" }}
+          - path: {{ $p }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $kernelBackendName }}
+                port:
+                  {{- if eq $kernelBackendName "kernel-api-forward" }}
+                  name: use-annotation
+                  {{- else }}
+                  number: {{ $root.Values.services.kernel-api.port | default 8000 }}
+                  {{- end }}
+          {{- end }}
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "intentguard-ai.fullname" . }}-ui
+  labels:
+{{ include "intentguard-ai.labels" . | indent 4 }}
+  annotations:
+    {{- include "intentguard-ai.albCommonAnnotations" . | nindent 4 }}
+    alb.ingress.kubernetes.io/healthcheck-path: "/"
+    {{- if and .Values.ingress.canary .Values.ingress.canary.enabled .Values.services.dashboard.canary .Values.services.dashboard.canary.enabled }}
+    alb.ingress.kubernetes.io/actions.dashboard-forward: >-
+      {"type":"forward","forwardConfig":{"targetGroups":[
+        {"serviceName":"{{ include "intentguard-ai.fullname" $root }}-dashboard","servicePort":"{{ $root.Values.services.dashboard.port | default 8501 }}","weight":{{ $stableWeight }}},
+        {"serviceName":"{{ include "intentguard-ai.fullname" $root }}-dashboard-canary","servicePort":"{{ $root.Values.services.dashboard.port | default 8501 }}","weight":{{ $canaryWeight }} }
+      ]}}
+    {{- end }}
+    {{- with .Values.ingress.annotations }}
+{{ toYaml . | indent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className | default "alb" | quote }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          {{- if and .Values.ingress.canary .Values.ingress.canary.enabled .Values.services.dashboard.canary .Values.services.dashboard.canary.enabled }}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dashboard-forward
+                port:
+                  name: use-annotation
+          {{- else }}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "intentguard-ai.fullname" . }}-dashboard
+                port:
+                  number: {{ .Values.services.dashboard.port | default 8501 }}
+          {{- end }}
+
+{{- end }}

@@ -1,0 +1,22 @@
+{
+  "name": "ibagk-mcp-proxy",
+  "version": "0.1.0",
+  "type": "commonjs",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "fastify": "^4.26.2",
+    "@fastify/helmet": "^11.1.0",
+    "@fastify/rate-limit": "^9.1.0",
+    "http-errors": "^2.0.0",
+    "uuid": "^9.0.1",
+    "@opentelemetry/api": "^1.8.0",
+    "@opentelemetry/sdk-node": "^0.49.1",
+    "@opentelemetry/auto-instrumentations-node": "^0.45.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.49.1",
+    "prom-client": "^15.1.3"
+  }
+}

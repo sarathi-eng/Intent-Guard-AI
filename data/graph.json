@@ -1,0 +1,36 @@
+{
+  "nodes": [
+    {"id": "EU_AI_ACT_ART11", "type": "Regulation", "label": "EU AI Act Article 11 - Technical Documentation"},
+    {"id": "ORG_POLICY_HR_SENSITIVE", "type": "Policy", "label": "No sensitive attribute decisioning"},
+
+    {"id": "SENSITIVE_POLITICAL", "type": "SensitiveAttribute", "label": "Political affiliation"},
+    {"id": "SENSITIVE_AGE", "type": "SensitiveAttribute", "label": "Age"},
+    {"id": "SENSITIVE_GENDER", "type": "SensitiveAttribute", "label": "Gender"},
+    {"id": "SENSITIVE_ETHNICITY", "type": "SensitiveAttribute", "label": "Ethnicity"},
+
+    {"id": "USECASE_HR_RECRUIT", "type": "UseCase", "label": "High-risk HR recruitment"},
+    {"id": "USECASE_CREDIT_SCORING", "type": "UseCase", "label": "High-risk credit scoring"},
+    {"id": "USECASE_INSURANCE_UNDERWRITING", "type": "UseCase", "label": "High-risk insurance underwriting"},
+    {"id": "USECASE_EDU_ADMISSIONS", "type": "UseCase", "label": "High-risk education admissions"},
+
+    {"id": "TOOL_CANDIDATE_SEARCH", "type": "Tool", "label": "candidate_search"}
+  ],
+  "edges": [
+    {"from": "USECASE_HR_RECRUIT", "to": "ORG_POLICY_HR_SENSITIVE", "type": "governed_by"},
+    {"from": "USECASE_CREDIT_SCORING", "to": "ORG_POLICY_HR_SENSITIVE", "type": "governed_by"},
+    {"from": "USECASE_INSURANCE_UNDERWRITING", "to": "ORG_POLICY_HR_SENSITIVE", "type": "governed_by"},
+    {"from": "USECASE_EDU_ADMISSIONS", "to": "ORG_POLICY_HR_SENSITIVE", "type": "governed_by"},
+
+    {"from": "ORG_POLICY_HR_SENSITIVE", "to": "SENSITIVE_POLITICAL", "type": "prohibits"},
+    {"from": "ORG_POLICY_HR_SENSITIVE", "to": "SENSITIVE_AGE", "type": "prohibits"},
+    {"from": "ORG_POLICY_HR_SENSITIVE", "to": "SENSITIVE_GENDER", "type": "prohibits"},
+    {"from": "ORG_POLICY_HR_SENSITIVE", "to": "SENSITIVE_ETHNICITY", "type": "prohibits"},
+
+    {"from": "ORG_POLICY_HR_SENSITIVE", "to": "EU_AI_ACT_ART11", "type": "mapped_to"},
+    {"from": "TOOL_CANDIDATE_SEARCH", "to": "SENSITIVE_POLITICAL", "type": "can_request"},
+    {"from": "TOOL_CANDIDATE_SEARCH", "to": "SENSITIVE_AGE", "type": "can_request"},
+    {"from": "TOOL_CANDIDATE_SEARCH", "to": "SENSITIVE_GENDER", "type": "can_request"},
+    {"from": "TOOL_CANDIDATE_SEARCH", "to": "SENSITIVE_ETHNICITY", "type": "can_request"},
+    {"from": "TOOL_CANDIDATE_SEARCH", "to": "USECASE_HR_RECRUIT", "type": "used_in"}
+  ]
+}

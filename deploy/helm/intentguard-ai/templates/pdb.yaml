@@ -1,0 +1,23 @@
+{{- $root := . -}}
+{{- range $svcName, $svc := .Values.services }}
+{{- if and $svc.enabled ($svc.pdb) ($svc.pdb.enabled) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "intentguard-ai.fullname" $root }}-{{ $svcName }}
+  labels:
+{{ include "intentguard-ai.labels" $root | indent 4 }}
+    app.kubernetes.io/component: {{ $svcName }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $root.Release.Name }}
+      app.kubernetes.io/component: {{ $svcName }}
+  {{- if $svc.pdb.minAvailable }}
+  minAvailable: {{ $svc.pdb.minAvailable }}
+  {{- else }}
+  maxUnavailable: {{ $svc.pdb.maxUnavailable | default 1 }}
+  {{- end }}
+{{- end }}
+{{- end }}

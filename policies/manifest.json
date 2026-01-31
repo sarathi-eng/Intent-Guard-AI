@@ -1,0 +1,7 @@
+{
+  "policy_file": "ibagk.rego",
+  "sha256": "4b9830719e9a475f8342b91ae2da32b827879e27872c4f378f7faea356a769c2",
+  "approved_by": "demo-admin",
+  "approved_at": "2026-01-28T00:00:00Z",
+  "change_id": "bootstrap"
+}

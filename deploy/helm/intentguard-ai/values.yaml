@@ -1,0 +1,154 @@
+global:
+  imageRegistry: ghcr.io
+  imageRepo: your-org/intentguard-ai
+  imageTag: v0.1.0
+
+ingress:
+  enabled: false
+  # provider: nginx|alb
+  provider: "nginx"
+  className: "nginx"
+  host: "intentguard.example.com"
+  annotations: {}
+  tls:
+    enabled: true
+    secretName: "intentguard-tls"
+  canary:
+    enabled: false
+    # nginx-ingress canary options
+    weight: 10
+    # header: "X-Canary"
+    # headerValue: "always"
+
+  # AWS Load Balancer Controller (ALB) options (used when provider=alb)
+  alb:
+    scheme: internet-facing
+    targetType: ip
+    # ACM certificate ARN for HTTPS listeners
+    certificateArn: ""
+    # Optional: group multiple ingresses into one ALB
+    groupName: ""
+    # Optional: ALB security groups / subnets
+    securityGroups: []
+    subnets: []
+
+services:
+  kernel-api:
+    enabled: true
+    replicas: 1
+    port: 8000
+    containerPort: 8000
+    # resources:
+    #   requests:
+    #     cpu: 100m
+    #     memory: 256Mi
+    #   limits:
+    #     cpu: 500m
+    #     memory: 512Mi
+    # autoscaling:
+    #   enabled: false
+    #   minReplicas: 2
+    #   maxReplicas: 10
+    #   targetCPUUtilizationPercentage: 70
+    # pdb:
+    #   enabled: false
+    #   maxUnavailable: 1
+    # networkPolicy:
+    #   enabled: false
+    #   ingress:
+    #     allowFromSameRelease: true
+    #     # allowFromNamespaces:
+    #     #   - namespaceSelector:
+    #     #       matchLabels:
+    #     #         kubernetes.io/metadata.name: ingress-nginx
+    env:
+      DATABASE_URL: sqlite:////app/data/audit.db
+      GRAPH_URL: http://graph-service:8002
+      MCP_PROXY_URL: http://mcp-proxy:3000/rpc
+      PUBLIC_BASE_URL: http://localhost:8000
+      JAEGER_PUBLIC_URL: http://localhost:16686
+      AUTH_ENABLED: "true"
+      MAX_BODY_BYTES: "262144"
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_RPM: "120"
+      RATE_LIMIT_BURST: "30"
+      RATE_LIMIT_EVENTS_RPM: "600"
+      RATE_LIMIT_EVENTS_BURST: "120"
+    # canary:
+    #   enabled: true
+    #   replicas: 1
+    #   imageTag: v0.1.1
+
+  mcp-proxy:
+    enabled: true
+    replicas: 1
+    port: 3000
+    containerPort: 3000
+    # To provide secrets without putting them in values files:
+    # envFromSecrets:
+    #   - intentguard-oidc-internal
+    # autoscaling:
+    #   enabled: false
+    #   minReplicas: 2
+    #   maxReplicas: 10
+    #   targetCPUUtilizationPercentage: 70
+    # pdb:
+    #   enabled: false
+    #   maxUnavailable: 1
+    # networkPolicy:
+    #   enabled: false
+    #   ingress:
+    #     allowFromSameRelease: true
+    env:
+      OPA_URL: http://opa:8181
+      TOOLS_API_URL: http://tools-api:8001
+      KERNEL_EVENT_INGEST_URL: http://kernel-api:8000/events
+      POLICY_FILE: /policies/ibagk.rego
+      POLICY_MANIFEST_FILE: /policies/manifest.json
+    # canary:
+    #   enabled: true
+    #   replicas: 1
+    #   imageTag: v0.1.1
+
+  tools-api:
+    enabled: true
+    replicas: 1
+    port: 8001
+    containerPort: 8001
+    # autoscaling/pdb/networkPolicy/resources supported (see kernel-api for shape)
+    env:
+      KERNEL_EVENT_INGEST_URL: http://kernel-api:8000/events
+    # canary:
+    #   enabled: true
+    #   replicas: 1
+    #   imageTag: v0.1.1
+
+  graph-service:
+    enabled: true
+    replicas: 1
+    port: 8002
+    containerPort: 8002
+    # autoscaling/pdb/networkPolicy/resources supported (see kernel-api for shape)
+    env:
+      KERNEL_EVENT_INGEST_URL: http://kernel-api:8000/events
+    # canary:
+    #   enabled: true
+    #   replicas: 1
+    #   imageTag: v0.1.1
+
+  dashboard:
+    enabled: true
+    replicas: 1
+    port: 8501
+    containerPort: 8501
+    # autoscaling/pdb/networkPolicy/resources supported (see kernel-api for shape)
+    env:
+      KERNEL_API_URL: http://kernel-api:8000
+      KERNEL_PUBLIC_URL: http://localhost:8000
+    # canary:
+    #   enabled: true
+    #   replicas: 1
+    #   imageTag: v0.1.1
+
+# Optionally mount policies/data via PVC/ConfigMap in real deployments.
+# This chart assumes those are handled outside or via custom overlays.

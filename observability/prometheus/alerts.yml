@@ -1,0 +1,42 @@
+groups:
+  - name: ibagk.rules
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "Service down: {{ $labels.job }}"
+          description: "Prometheus cannot scrape {{ $labels.job }} (target {{ $labels.instance }})"
+
+      - alert: HighHTTP5xxRate
+        expr: |
+          sum by (job) (rate(http_requests_total{status=~"5.."}[5m]))
+          /
+          sum by (job) (rate(http_requests_total[5m]))
+          > 0.02
+        for: 5m
+        labels:
+          severity: warn
+        annotations:
+          summary: "High 5xx rate: {{ $labels.job }}"
+          description: "HTTP 5xx rate > 2% over 5m"
+
+      - alert: MCPProxyHighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(ibagk_rpc_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warn
+        annotations:
+          summary: "High MCP proxy RPC latency (p95)"
+          description: "p95 ibagk_rpc_duration_seconds > 1s for 5m"
+
+      - alert: OPADenySpike
+        expr: sum(rate(ibagk_policy_decision_total{allow="false"}[5m])) > 2
+        for: 2m
+        labels:
+          severity: warn
+        annotations:
+          summary: "OPA deny spike"
+          description: "Deny decisions > 2/sec over 5m (check policy changes or abuse)"

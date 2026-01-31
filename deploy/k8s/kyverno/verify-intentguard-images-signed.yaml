@@ -1,0 +1,37 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-intentguard-images-signed
+  annotations:
+    policies.kyverno.io/title: Verify IntentGuard images are signed
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Verifies that IntentGuard images pulled from GHCR are signed using Cosign keyless
+      (GitHub Actions OIDC). Start in Audit mode and switch to Enforce after validation.
+spec:
+  # Recommended rollout: Audit -> Enforce
+  validationFailureAction: Audit
+  background: false
+  rules:
+    - name: verify-intentguard-images
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      verifyImages:
+        - imageReferences:
+            # Adjust to your org/repo
+            - ghcr.io/your-org/intentguard-ai-*:* 
+          mutateDigest: true
+          required: true
+          verifyDigest: true
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    # Pin to your workflow identity.
+                    # Example: https://github.com/<org>/<repo>/.github/workflows/release.yml@refs/tags/v*
+                    subject: https://github.com/your-org/your-repo/.github/workflows/release.yml@refs/tags/v*

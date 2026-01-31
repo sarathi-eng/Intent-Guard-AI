@@ -1,0 +1,41 @@
+{{- $root := . -}}
+{{- range $svcName, $svc := .Values.services }}
+{{- if and $svc.enabled ($svc.autoscaling) ($svc.autoscaling.enabled) }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "intentguard-ai.fullname" $root }}-{{ $svcName }}
+  labels:
+{{ include "intentguard-ai.labels" $root | indent 4 }}
+    app.kubernetes.io/component: {{ $svcName }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "intentguard-ai.fullname" $root }}-{{ $svcName }}
+  minReplicas: {{ $svc.autoscaling.minReplicas | default 2 }}
+  maxReplicas: {{ $svc.autoscaling.maxReplicas | default 10 }}
+  metrics:
+    {{- if $svc.autoscaling.metrics }}
+{{ toYaml $svc.autoscaling.metrics | indent 4 }}
+    {{- else }}
+      {{- if $svc.autoscaling.targetCPUUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $svc.autoscaling.targetCPUUtilizationPercentage }}
+      {{- end }}
+      {{- if $svc.autoscaling.targetMemoryUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: {{ $svc.autoscaling.targetMemoryUtilizationPercentage }}
+      {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,28 @@
+{
+  # Production defaults.
+  # - Let Caddy manage public certificates (requires DNS + inbound 80/443)
+  # - Enable HTTP->HTTPS redirects
+  email ops@example.com
+}
+
+intentguard.example.com {
+  encode gzip
+
+  header {
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy no-referrer
+    Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+    Cross-Origin-Opener-Policy same-origin
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  }
+
+  @kernel path /health /ready /metrics /demo/* /sessions* /reports* /ws
+  reverse_proxy @kernel kernel-api:8000
+
+  @proxy path /rpc*
+  reverse_proxy @proxy mcp-proxy:3000
+
+  @dashboard path /*
+  reverse_proxy @dashboard dashboard:8501
+}

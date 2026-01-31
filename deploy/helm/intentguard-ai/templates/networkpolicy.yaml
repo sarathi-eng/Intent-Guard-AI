@@ -1,0 +1,30 @@
+{{- $root := . -}}
+{{- range $svcName, $svc := .Values.services }}
+{{- if and $svc.enabled ($svc.networkPolicy) ($svc.networkPolicy.enabled) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "intentguard-ai.fullname" $root }}-{{ $svcName }}
+  labels:
+{{ include "intentguard-ai.labels" $root | indent 4 }}
+    app.kubernetes.io/component: {{ $svcName }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $root.Release.Name }}
+      app.kubernetes.io/component: {{ $svcName }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- if (or (not $svc.networkPolicy.ingress) ($svc.networkPolicy.ingress.allowFromSameRelease | default true)) }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $root.Release.Name }}
+        {{- end }}
+        {{- range $from := ($svc.networkPolicy.ingress.allowFrom | default list) }}
+        - {{ toYaml $from | nindent 10 | trim }}
+        {{- end }}
+{{- end }}
+{{- end }}

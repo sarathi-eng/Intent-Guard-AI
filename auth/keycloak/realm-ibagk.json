@@ -1,0 +1,67 @@
+{
+  "realm": "ibagk",
+  "enabled": true,
+  "displayName": "IBAG-K",
+  "roles": {
+    "realm": [
+      { "name": "runner" },
+      { "name": "auditor" },
+      { "name": "reporter" },
+      { "name": "admin" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ibagk-dashboard",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "secret": "__IBAGK_DASHBOARD_CLIENT_SECRET__",
+      "defaultClientScopes": ["profile", "email", "roles"],
+      "optionalClientScopes": ["roles"]
+    },
+    {
+      "clientId": "ibagk-internal",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "secret": "__IBAGK_INTERNAL_CLIENT_SECRET__",
+      "defaultClientScopes": ["profile", "roles"],
+      "optionalClientScopes": ["roles"]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-ibagk-dashboard",
+      "enabled": true,
+      "emailVerified": true,
+      "realmRoles": ["runner"]
+    },
+    {
+      "username": "service-account-ibagk-internal",
+      "enabled": true,
+      "emailVerified": true,
+      "realmRoles": ["runner"]
+    },
+    {
+      "username": "demo-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Admin",
+      "email": "demo-admin@example.com",
+      "credentials": [
+        { "type": "password", "value": "__REALM_ADMIN_PASSWORD__", "temporary": false }
+      ],
+      "realmRoles": ["admin", "runner", "auditor", "reporter"]
+    }
+  ]
+}

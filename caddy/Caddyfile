@@ -1,0 +1,28 @@
+{
+  auto_https disable_redirects
+}
+
+:8443 {
+  tls internal
+
+  # Security headers (applies to dashboard + reports when accessed via gateway)
+  header {
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy no-referrer
+    Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+    Cross-Origin-Opener-Policy same-origin
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  }
+
+  encode gzip
+
+  @kernel path /health /demo/* /sessions* /reports*
+  reverse_proxy @kernel kernel-api:8000
+
+  @proxy path /rpc*
+  reverse_proxy @proxy mcp-proxy:3000
+
+  @dashboard path /*
+  reverse_proxy @dashboard dashboard:8501
+}

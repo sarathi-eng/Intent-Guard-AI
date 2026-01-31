@@ -1,0 +1,72 @@
+{
+  "uid": "ibagk-overview",
+  "title": "IBAG-K Overview",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "HTTP Requests /s (all services)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum by (job) (rate(http_requests_total[1m]))",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP 5xx /s (all services)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum by (job) (rate(http_requests_total{status=~\\\"5..\\\"}[1m]))",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "MCP RPC latency p95",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(ibagk_rpc_duration_seconds_bucket[5m])))",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "OPA decisions (allow vs deny)",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(ibagk_policy_decision_total{allow=\\\"true\\\"}[1m]))",
+          "legendFormat": "allow"
+        },
+        {
+          "expr": "sum(rate(ibagk_policy_decision_total{allow=\\\"false\\\"}[1m]))",
+          "legendFormat": "deny"
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "Recent logs (Loki)",
+      "gridPos": { "x": 0, "y": 16, "w": 24, "h": 10 },
+      "targets": [
+        {
+          "expr": "{service=~\\\"kernel-api|mcp-proxy|graph-service|tools-api|dashboard\\\"}",
+          "queryType": "range"
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": []
+  }
+}

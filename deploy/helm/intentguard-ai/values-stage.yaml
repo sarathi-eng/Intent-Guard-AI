@@ -1,0 +1,44 @@
+global:
+  imageRegistry: ghcr.io
+  imageRepo: your-org/intentguard-ai
+  imageTag: stage
+
+services:
+  kernel-api:
+    env:
+      DATABASE_URL: postgresql://user:pass@postgres:5432/ibagk
+      PUBLIC_BASE_URL: https://stage.example.com
+      JAEGER_PUBLIC_URL: https://jaeger.stage.example.com
+      AUTH_ENABLED: "true"
+      OIDC_JWKS_URL: https://keycloak.stage.example.com/realms/ibagk/protocol/openid-connect/certs
+      OIDC_ACCEPTED_ISSUERS: https://keycloak.stage.example.com/realms/ibagk
+      OIDC_ALLOWED_AZP: ibagk-dashboard,ibagk-internal
+
+  mcp-proxy:
+    envFromSecrets:
+      - intentguard-oidc-internal
+    env:
+      OIDC_TOKEN_URL: https://keycloak.stage.example.com/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-internal
+
+  tools-api:
+    envFromSecrets:
+      - intentguard-oidc-internal
+    env:
+      OIDC_TOKEN_URL: https://keycloak.stage.example.com/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-internal
+
+  graph-service:
+    envFromSecrets:
+      - intentguard-oidc-internal
+    env:
+      OIDC_TOKEN_URL: https://keycloak.stage.example.com/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-internal
+
+  dashboard:
+    envFromSecrets:
+      - intentguard-oidc-dashboard
+    env:
+      KERNEL_PUBLIC_URL: https://stage.example.com
+      OIDC_TOKEN_URL: https://keycloak.stage.example.com/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-dashboard

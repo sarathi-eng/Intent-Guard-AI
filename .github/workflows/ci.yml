@@ -1,0 +1,182 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Run unit tests (OPA + Python + Node)
+        run: make test
+
+  helm-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.14.4
+
+      - name: Helm lint (base)
+        run: helm lint deploy/helm/intentguard-ai -f deploy/helm/intentguard-ai/values.yaml
+
+      - name: Helm lint (dev)
+        run: helm lint deploy/helm/intentguard-ai -f deploy/helm/intentguard-ai/values.yaml -f deploy/helm/intentguard-ai/values-dev.yaml
+
+      - name: Helm lint (stage)
+        run: helm lint deploy/helm/intentguard-ai -f deploy/helm/intentguard-ai/values.yaml -f deploy/helm/intentguard-ai/values-stage.yaml
+
+      - name: Helm lint (prod)
+        run: helm lint deploy/helm/intentguard-ai -f deploy/helm/intentguard-ai/values.yaml -f deploy/helm/intentguard-ai/values-prod.yaml
+
+      - name: Helm template (dev)
+        run: helm template intentguard deploy/helm/intentguard-ai -f deploy/helm/intentguard-ai/values.yaml -f deploy/helm/intentguard-ai/values-dev.yaml >/dev/null
+
+      - name: Helm template (stage)
+        run: helm template intentguard deploy/helm/intentguard-ai -f deploy/helm/intentguard-ai/values.yaml -f deploy/helm/intentguard-ai/values-stage.yaml >/dev/null
+
+      - name: Helm template (prod)
+        run: helm template intentguard deploy/helm/intentguard-ai -f deploy/helm/intentguard-ai/values.yaml -f deploy/helm/intentguard-ai/values-prod.yaml >/dev/null
+
+  sbom-and-vuln:
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build images (compose)
+        run: docker compose build opa kernel-api tools-api graph-service mcp-proxy dashboard
+
+      - name: Generate SBOMs (Syft)
+        uses: anchore/sbom-action@v0
+        with:
+          format: spdx-json
+          output-file: sbom-repo.spdx.json
+
+      - name: Generate image SBOM (kernel-api)
+        uses: anchore/sbom-action@v0
+        with:
+          image: intentguardai-kernel-api
+          format: spdx-json
+          output-file: sbom-kernel-api.spdx.json
+
+      - name: Generate image SBOM (mcp-proxy)
+        uses: anchore/sbom-action@v0
+        with:
+          image: intentguardai-mcp-proxy
+          format: spdx-json
+          output-file: sbom-mcp-proxy.spdx.json
+
+      - name: Generate image SBOM (tools-api)
+        uses: anchore/sbom-action@v0
+        with:
+          image: intentguardai-tools-api
+          format: spdx-json
+          output-file: sbom-tools-api.spdx.json
+
+      - name: Generate image SBOM (graph-service)
+        uses: anchore/sbom-action@v0
+        with:
+          image: intentguardai-graph-service
+          format: spdx-json
+          output-file: sbom-graph-service.spdx.json
+
+      - name: Generate image SBOM (dashboard)
+        uses: anchore/sbom-action@v0
+        with:
+          image: intentguardai-dashboard
+          format: spdx-json
+          output-file: sbom-dashboard.spdx.json
+
+      - name: Vulnerability scan (Trivy repo)
+        uses: aquasecurity/trivy-action@0.20.0
+        with:
+          scan-type: fs
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-repo.sarif
+          severity: CRITICAL,HIGH
+
+      - name: "Vulnerability scan (Trivy image: kernel-api)"
+        uses: aquasecurity/trivy-action@0.20.0
+        with:
+          image-ref: intentguardai-kernel-api
+          format: sarif
+          output: trivy-kernel-api.sarif
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+      - name: "Vulnerability scan (Trivy image: mcp-proxy)"
+        uses: aquasecurity/trivy-action@0.20.0
+        with:
+          image-ref: intentguardai-mcp-proxy
+          format: sarif
+          output: trivy-mcp-proxy.sarif
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+      - name: "Vulnerability scan (Trivy image: tools-api)"
+        uses: aquasecurity/trivy-action@0.20.0
+        with:
+          image-ref: intentguardai-tools-api
+          format: sarif
+          output: trivy-tools-api.sarif
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+      - name: "Vulnerability scan (Trivy image: graph-service)"
+        uses: aquasecurity/trivy-action@0.20.0
+        with:
+          image-ref: intentguardai-graph-service
+          format: sarif
+          output: trivy-graph-service.sarif
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+      - name: "Vulnerability scan (Trivy image: dashboard)"
+        uses: aquasecurity/trivy-action@0.20.0
+        with:
+          image-ref: intentguardai-dashboard
+          format: sarif
+          output: trivy-dashboard.sarif
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+      - name: Upload scan artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-artifacts
+          path: |
+            sbom-repo.spdx.json
+            sbom-kernel-api.spdx.json
+            sbom-mcp-proxy.spdx.json
+            sbom-tools-api.spdx.json
+            sbom-graph-service.spdx.json
+            sbom-dashboard.spdx.json
+            trivy-repo.sarif
+            trivy-kernel-api.sarif
+            trivy-mcp-proxy.sarif
+            trivy-tools-api.sarif
+            trivy-graph-service.sarif
+            trivy-dashboard.sarif
+
+      - name: Upload SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-repo.sarif

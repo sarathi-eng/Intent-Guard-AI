@@ -1,0 +1,27 @@
+# AWS/EKS + AWS Load Balancer Controller (ALB) oriented production overlay.
+# Use with: helm upgrade --install ... -f values.yaml -f values-prod.yaml -f values-prod-aws-alb.yaml
+
+ingress:
+  enabled: true
+  provider: alb
+  className: alb
+  # Required
+  host: intentguard.example.com
+
+  alb:
+    scheme: internet-facing
+    targetType: ip
+    # Recommended: ACM cert for the host (in the same region)
+    certificateArn: ""
+    # Optional: group multiple ingresses on one ALB
+    groupName: "intentguard"
+    # Optional: if you want to pin the ALB to specific networking
+    securityGroups: []
+    subnets: []
+
+  # Optional extra annotations (merged into metadata.annotations)
+  annotations:
+    # Enforce HTTPS redirects at ALB
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    # Optional: if using ExternalDNS
+    # external-dns.alpha.kubernetes.io/hostname: intentguard.example.com

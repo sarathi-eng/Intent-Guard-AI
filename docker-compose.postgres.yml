@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: intentguard
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d intentguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    secrets:
+      - postgres_password
+
+  kernel-api:
+    environment:
+      DATABASE_URL_FILE: /run/secrets/kernel_database_url
+    depends_on:
+      postgres:
+        condition: service_healthy
+    secrets:
+      - kernel_database_url
+
+volumes:
+  postgres-data:
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  kernel_database_url:
+    file: ./secrets/kernel_database_url

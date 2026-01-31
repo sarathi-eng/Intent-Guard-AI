@@ -1,0 +1,259 @@
+global:
+  imageRegistry: ghcr.io
+  imageRepo: your-org/intentguard-ai
+  imageTag: v0.1.0
+
+ingress:
+  enabled: true
+  className: "nginx"
+  host: "intentguard.example.com"
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # If using cert-manager, uncomment and set your issuer.
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  tls:
+    enabled: true
+    secretName: "intentguard-tls"
+  canary:
+    enabled: false
+    weight: 10
+    # header: "X-Canary"
+    # headerValue: "always"
+
+services:
+  kernel-api:
+    canary:
+      enabled: false
+      replicas: 1
+      # imageTag: v0.1.1
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      runAsUser: 10001
+      runAsGroup: 10001
+      capabilities:
+        drop: ["ALL"]
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+    pdb:
+      enabled: true
+      maxUnavailable: 1
+    networkPolicy:
+      enabled: true
+      ingress:
+        allowFromSameRelease: true
+        # Allow traffic from your ingress controller namespace.
+        # Adjust labels to match your cluster.
+        allowFrom:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ingress-nginx
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 10
+      targetCPUUtilizationPercentage: 70
+      # Optional: add RPS-based autoscaling via Prometheus Adapter.
+      # This requires a custom/external metrics API in the cluster.
+      # metrics:
+      #   - type: Pods
+      #     pods:
+      #       metric:
+      #         name: http_requests_per_second
+      #       target:
+      #         type: AverageValue
+      #         averageValue: "10"
+    env:
+      # Enforce DB URL via Secret/ExternalSecret in production.
+      # Provide DATABASE_URL or DATABASE_URL_FILE via envFromSecrets.
+      REQUIRE_DATABASE_URL: "true"
+      PUBLIC_BASE_URL: https://intentguard.example.com
+      JAEGER_PUBLIC_URL: https://jaeger.intentguard.example.com
+      AUTH_ENABLED: "true"
+      OIDC_JWKS_URL: https://keycloak.intentguard.example.com/realms/ibagk/protocol/openid-connect/certs
+      OIDC_ACCEPTED_ISSUERS: https://keycloak.intentguard.example.com/realms/ibagk
+      OIDC_ALLOWED_AZP: ibagk-dashboard,ibagk-internal
+    envFromSecrets:
+      - intentguard-kernel-db
+
+  mcp-proxy:
+    canary:
+      enabled: false
+      replicas: 1
+      # imageTag: v0.1.1
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      runAsUser: 10001
+      runAsGroup: 10001
+      capabilities:
+        drop: ["ALL"]
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    pdb:
+      enabled: true
+      maxUnavailable: 1
+    networkPolicy:
+      enabled: true
+      ingress:
+        allowFromSameRelease: true
+        allowFrom:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ingress-nginx
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 10
+      targetCPUUtilizationPercentage: 70
+    envFromSecrets:
+      - intentguard-oidc-internal
+    env:
+      OIDC_TOKEN_URL: https://keycloak.intentguard.example.com/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-internal
+
+  tools-api:
+    canary:
+      enabled: false
+      replicas: 1
+      # imageTag: v0.1.1
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      runAsUser: 10001
+      runAsGroup: 10001
+      capabilities:
+        drop: ["ALL"]
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    pdb:
+      enabled: true
+      maxUnavailable: 1
+    networkPolicy:
+      enabled: true
+      ingress:
+        allowFromSameRelease: true
+    envFromSecrets:
+      - intentguard-oidc-internal
+    env:
+      OIDC_TOKEN_URL: https://keycloak.intentguard.example.com/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-internal
+
+  graph-service:
+    canary:
+      enabled: false
+      replicas: 1
+      # imageTag: v0.1.1
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      runAsUser: 10001
+      runAsGroup: 10001
+      capabilities:
+        drop: ["ALL"]
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    pdb:
+      enabled: true
+      maxUnavailable: 1
+    networkPolicy:
+      enabled: true
+      ingress:
+        allowFromSameRelease: true
+    envFromSecrets:
+      - intentguard-oidc-internal
+    env:
+      OIDC_TOKEN_URL: https://keycloak.intentguard.example.com/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-internal
+
+  dashboard:
+    canary:
+      enabled: false
+      replicas: 1
+      # imageTag: v0.1.1
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      runAsUser: 10001
+      runAsGroup: 10001
+      capabilities:
+        drop: ["ALL"]
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    pdb:
+      enabled: true
+      maxUnavailable: 1
+    networkPolicy:
+      enabled: true
+      ingress:
+        allowFromSameRelease: true
+        allowFrom:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ingress-nginx
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 10
+      targetCPUUtilizationPercentage: 70
+    # Streamlit doesn't expose /health and /ready endpoints; probe the root.
+    readinessProbe:
+      httpGet:
+        path: /
+        port: http
+      initialDelaySeconds: 5
+      periodSeconds: 10
+    livenessProbe:
+      httpGet:
+        path: /
+        port: http
+      initialDelaySeconds: 10
+      periodSeconds: 20
+    envFromSecrets:
+      - intentguard-oidc-dashboard
+    env:
+      KERNEL_PUBLIC_URL: https://intentguard.example.com
+      OIDC_TOKEN_URL: https://keycloak.intentguard.example.com/realms/ibagk/protocol/openid-connect/token
+      OIDC_CLIENT_ID: ibagk-dashboard
